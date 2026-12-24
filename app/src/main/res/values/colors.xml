@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="wx_bg">#EDEDED</color>
+    <color name="wx_green">#07C160</color>
+    <color name="wx_white">#FFFFFF</color>
+    <color name="ic_launcher_bg">#07C160</color>
+</resources>

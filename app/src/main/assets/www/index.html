@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>微聊模拟</title>
+  <link rel="stylesheet" href="css/wechat.css" />
+  <link rel="stylesheet" href="css/editors.css" />
+</head>
+<body>
+  <div id="app" class="app-root">
+    <!-- Main 4-Tab Shell -->
+    <div id="main-shell" class="main-shell">
+      <!-- Subtle Mandatory Watermark Layer on Main List -->
+      <div id="shell-watermark" class="watermark-layer watermark-shell" aria-hidden="true"></div>
+
+      <!-- Top Header (shared across 微信/通讯录/发现) -->
+      <header id="main-header" class="wx-header">
+        <div class="wx-header-title" id="main-header-title">微信</div>
+        <div class="wx-header-actions" id="main-header-actions">
+          <button class="wx-icon-btn" id="btn-search" aria-label="搜索"></button>
+          <button class="wx-icon-btn" id="btn-plus-menu" aria-label="更多功能"></button>
+        </div>
+      </header>
+
+      <!-- Tab Pages -->
+      <main id="tab-content" class="tab-content">
+        <section id="tab-chats" class="tab-pane active"></section>
+        <section id="tab-contacts" class="tab-pane"></section>
+        <section id="tab-discover" class="tab-pane"></section>
+        <section id="tab-me" class="tab-pane"></section>
+      </main>
+
+      <!-- Bottom Navigation Bar -->
+      <nav id="tab-bar" class="wx-tabbar" aria-label="主导航">
+        <button class="wx-tab-item active" data-tab="chats">
+          <span class="wx-tab-icon" id="tab-icon-chats"></span>
+          <span class="wx-tab-badge hidden" id="tab-badge-chats"></span>
+          <span class="wx-tab-label">微信</span>
+        </button>
+        <button class="wx-tab-item" data-tab="contacts">
+          <span class="wx-tab-icon" id="tab-icon-contacts"></span>
+          <span class="wx-tab-label">通讯录</span>
+        </button>
+        <button class="wx-tab-item" data-tab="discover">
+          <span class="wx-tab-icon" id="tab-icon-discover"></span>
+          <span class="wx-tab-dot" id="tab-dot-discover"></span>
+          <span class="wx-tab-label">发现</span>
+        </button>
+        <button class="wx-tab-item" data-tab="me">
+          <span class="wx-tab-icon" id="tab-icon-me"></span>
+          <span class="wx-tab-label">我</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Top-right '+' Popover Menu -->
+    <div id="plus-dropdown-backdrop" class="dropdown-backdrop hidden"></div>
+    <div id="plus-dropdown" class="wx-plus-dropdown hidden" role="menu"></div>
+
+    <!-- Sub-page Stack Container -->
+    <div id="subpage-stack" class="subpage-stack"></div>
+
+    <!-- Long-press Floating Dark Context Menu -->
+    <div id="ctx-backdrop" class="ctx-backdrop hidden"></div>
+    <div id="ctx-menu" class="wx-ctx-menu hidden" role="menu"></div>
+
+    <!-- Modal / Bottom Sheet Container -->
+    <div id="modal-root" class="modal-root hidden"></div>
+
+    <!-- Fullscreen Image Preview -->
+    <div id="image-viewer" class="image-viewer hidden">
+      <img id="image-viewer-img" alt="预览" />
+      <div class="image-viewer-wm" id="image-viewer-wm"></div>
+    </div>
+
+    <!-- First-Launch Compliance Disclaimer Gate -->
+    <div id="disclaimer-gate" class="disclaimer-gate hidden"></div>
+
+    <!-- Loading Overlay (for OCR / Export) -->
+    <div id="loading-mask" class="loading-mask hidden">
+      <div class="loading-box">
+        <div class="wx-spinner"></div>
+        <div id="loading-text">处理中...</div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="wx-toast hidden"></div>
+
+    <!-- Hidden File Inputs (Web / Fallback) -->
+    <input type="file" id="file-input-image" accept="image/*" class="sr-only" />
+    <input type="file" id="file-input-ocr" accept="image/*" class="sr-only" />
+    <input type="file" id="file-input-verify" accept="image/png,image/*" class="sr-only" />
+    <input type="file" id="file-input-json" accept="application/json,.json" class="sr-only" />
+  </div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/watermark.js"></script>
+  <script src="js/presets.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/export.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
