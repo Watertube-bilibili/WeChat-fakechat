@@ -1,6 +1,6 @@
 /* Reactive State Store with Native Android File Persistence + localStorage Fallback */
 window.WxStore = (function () {
-  const STORAGE_KEY = 'wechat_fakechat_state_v1';
+  const STORAGE_KEY = 'wechat_fakechat_state_v2';
   let state = null;
   let listeners = [];
 

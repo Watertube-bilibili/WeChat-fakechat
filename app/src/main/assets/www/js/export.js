@@ -81,8 +81,7 @@ window.WxExport = (function () {
 
     const msgs = chat.messages || [];
     const headerH = 50;
-    const noticeH = 26;
-    const footerH = 38;
+    const footerH = 34;
     const maxBubbleW = 246;
     const avatarSize = 40;
     const padX = 12;
@@ -103,7 +102,7 @@ window.WxExport = (function () {
 
     // Layout pass
     const layouts = [];
-    let y = headerH + noticeH + 14;
+    let y = headerH + 14;
     for (const msg of msgs) {
       if (msg.type === 'time' || msg.type === 'system') {
         mctx.font = `12px ${fontFamily}`;
@@ -145,7 +144,7 @@ window.WxExport = (function () {
           extra.tlines = wrapText(mctx, msg.transcript, maxBubbleW - 22);
         }
       } else if (msg.type === 'redpacket' || msg.type === 'transfer') {
-        bw = 228;
+        bw = 232;
         bh = 86;
       } else if (msg.type === 'link') {
         bw = 232;
@@ -168,7 +167,7 @@ window.WxExport = (function () {
       y += totalH + 14;
     }
 
-    const totalHeight = Math.max(580, y + 18 + footerH);
+    const totalHeight = Math.max(560, y + 18 + footerH);
     const canvas = document.createElement('canvas');
     canvas.width = WIDTH * SCALE;
     canvas.height = totalHeight * SCALE;
@@ -179,14 +178,14 @@ window.WxExport = (function () {
     ctx.fillStyle = '#EDEDED';
     ctx.fillRect(0, 0, WIDTH, totalHeight);
 
-    // Header
+    // Header (Authentic WeChat 8.0)
     ctx.fillStyle = '#EDEDED';
     ctx.fillRect(0, 0, WIDTH, headerH);
     ctx.fillStyle = 'rgba(0,0,0,0.08)';
     ctx.fillRect(0, headerH - 0.5, WIDTH, 0.5);
-    // Back arrow
+    // Thin WeUI back chevron
     ctx.strokeStyle = '#181818';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.75;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
@@ -200,17 +199,8 @@ window.WxExport = (function () {
     // More dots
     ctx.fillStyle = '#181818';
     [358, 365, 372].forEach((dx) => {
-      ctx.beginPath(); ctx.arc(dx, 25, 1.6, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(dx, 25, 1.55, 0, Math.PI * 2); ctx.fill();
     });
-
-    // Subtle Simulation Notice Strip
-    ctx.fillStyle = 'rgba(255,255,255,0.78)';
-    ctx.fillRect(0, headerH, WIDTH, noticeH);
-    ctx.fillStyle = '#7A7A7A';
-    ctx.font = `11px ${fontFamily}`;
-    ctx.textAlign = 'center';
-    ctx.fillText('虚构模拟聊天演示 · 以下内容非真实微信记录', WIDTH / 2, headerH + 17);
-    ctx.textAlign = 'left';
 
     // Messages
     for (const item of layouts) {
@@ -219,7 +209,6 @@ window.WxExport = (function () {
         ctx.font = `12px ${fontFamily}`;
         ctx.textAlign = 'center';
         ctx.fillStyle = '#A6A6A6';
-        extra?.lines?.length;
         (item.lines || []).forEach((line, idx) => {
           ctx.fillText(line, WIDTH / 2, my + 16 + idx * 17);
         });
@@ -246,16 +235,11 @@ window.WxExport = (function () {
         ctx.fillStyle = bg;
         roundRect(ctx, bx, by, bw, bh, 4);
         ctx.fill();
-        // Bubble tail triangle
         ctx.beginPath();
         if (isMe) {
-          ctx.moveTo(bx + bw, by + 13);
-          ctx.lineTo(bx + bw + 6, by + 19);
-          ctx.lineTo(bx + bw, by + 25);
+          ctx.moveTo(bx + bw, by + 14); ctx.lineTo(bx + bw + 6, by + 19.5); ctx.lineTo(bx + bw, by + 25);
         } else {
-          ctx.moveTo(bx, by + 13);
-          ctx.lineTo(bx - 6, by + 19);
-          ctx.lineTo(bx, by + 25);
+          ctx.moveTo(bx, by + 14); ctx.lineTo(bx - 6, by + 19.5); ctx.lineTo(bx, by + 25);
         }
         ctx.closePath();
         ctx.fill();
@@ -282,23 +266,25 @@ window.WxExport = (function () {
         ctx.fill();
         ctx.beginPath();
         if (isMe) {
-          ctx.moveTo(bx + bw, by + 13); ctx.lineTo(bx + bw + 6, by + 19); ctx.lineTo(bx + bw, by + 25);
+          ctx.moveTo(bx + bw, by + 14); ctx.lineTo(bx + bw + 6, by + 19.5); ctx.lineTo(bx + bw, by + 25);
         } else {
-          ctx.moveTo(bx, by + 13); ctx.lineTo(bx - 6, by + 19); ctx.lineTo(bx, by + 25);
+          ctx.moveTo(bx, by + 14); ctx.lineTo(bx - 6, by + 19.5); ctx.lineTo(bx, by + 25);
         }
         ctx.closePath(); ctx.fill();
         ctx.fillStyle = '#181818';
         ctx.font = `14.5px ${fontFamily}`;
         const label = `${msg.duration || 3}"`;
         ctx.fillText(label, isMe ? bx + 14 : bx + bw - 32, by + 25);
-        // Simple arcs
+        // Voice dot + 2 arcs
+        ctx.fillStyle = '#181818';
         ctx.strokeStyle = '#181818';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.65;
         const cx = isMe ? bx + bw - 14 : bx + 14;
-        [4, 8, 12].forEach((rad) => {
+        ctx.beginPath(); ctx.arc(cx, by + 20, 1.3, 0, Math.PI * 2); ctx.fill();
+        [5, 9].forEach((rad) => {
           ctx.beginPath();
-          if (isMe) ctx.arc(cx, by + 20, rad, Math.PI * 0.72, Math.PI * 1.28);
-          else ctx.arc(cx, by + 20, rad, -Math.PI * 0.28, Math.PI * 0.28);
+          if (isMe) ctx.arc(cx, by + 20, rad, Math.PI * 0.75, Math.PI * 1.25);
+          else ctx.arc(cx, by + 20, rad, -Math.PI * 0.25, Math.PI * 0.25);
           ctx.stroke();
         });
         if (extra.tlines && extra.tlines.length) {
@@ -316,48 +302,70 @@ window.WxExport = (function () {
           extra.tlines.forEach((l, i) => ctx.fillText(l, tx + 10, ty + 21 + i * 19));
         }
       } else if (msg.type === 'redpacket' || msg.type === 'transfer') {
-        const bg = msg.claimed ? '#FCE1C3' : '#FA9D3B';
+        // Unified WeChat 8.0 Orange Card
+        const bg = msg.claimed ? '#F8DFC2' : '#FA9D3B';
         ctx.fillStyle = bg;
         roundRect(ctx, bx, by, bw, bh, 5);
         ctx.fill();
-        // Bottom white bar clipped to card rounded corners
-        ctx.save();
-        roundRect(ctx, bx, by, bw, bh, 5);
-        ctx.clip();
-        ctx.fillStyle = 'rgba(255,255,255,0.96)';
-        ctx.fillRect(bx, by + bh - 22, bw, 22);
-        ctx.restore();
         // Tail
-        ctx.fillStyle = bg;
         ctx.beginPath();
         if (isMe) {
-          ctx.moveTo(bx + bw, by + 13); ctx.lineTo(bx + bw + 6, by + 19); ctx.lineTo(bx + bw, by + 25);
+          ctx.moveTo(bx + bw, by + 14); ctx.lineTo(bx + bw + 6, by + 19.5); ctx.lineTo(bx + bw, by + 25);
         } else {
-          ctx.moveTo(bx, by + 13); ctx.lineTo(bx - 6, by + 19); ctx.lineTo(bx, by + 25);
+          ctx.moveTo(bx, by + 14); ctx.lineTo(bx - 6, by + 19.5); ctx.lineTo(bx, by + 25);
         }
         ctx.closePath(); ctx.fill();
-        // Icon badge
-        ctx.fillStyle = msg.type === 'redpacket' ? '#E64340' : 'rgba(255,255,255,0.22)';
-        roundRect(ctx, bx + 13, by + 15, 30, 34, 4);
-        ctx.fill();
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = `bold 15px ${fontFamily}`;
-        ctx.textAlign = 'center';
-        ctx.fillText(msg.type === 'redpacket' ? '¥' : '⇄', bx + 28, by + 37);
-        ctx.textAlign = 'left';
-        // Text
+
+        if (msg.type === 'redpacket') {
+          // Crisp Red Envelope + Gold Coin
+          ctx.fillStyle = '#E84E36';
+          roundRect(ctx, bx + 14, by + 13, 30, 35, 3.5);
+          ctx.fill();
+          ctx.strokeStyle = '#FAD689';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(bx + 14, by + 24);
+          ctx.quadraticCurveTo(bx + 29, by + 31, bx + 44, by + 24);
+          ctx.stroke();
+          ctx.fillStyle = '#F8D585';
+          ctx.beginPath(); ctx.arc(bx + 29, by + 27.5, 4.8, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#C93F2B';
+          ctx.font = `bold 7.5px ${fontFamily}`;
+          ctx.textAlign = 'center';
+          ctx.fillText('¥', bx + 29, by + 30.2);
+          ctx.textAlign = 'left';
+        } else {
+          // Crisp White Circle + Opposing Transfer Arrows (or Checkmark)
+          const icx = bx + 31, icy = by + 31;
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(icx, icy, 15.5, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath();
+          if (msg.claimed) {
+            ctx.moveTo(icx - 6, icy + 0.5); ctx.lineTo(icx - 1.5, icy + 5); ctx.lineTo(icx + 7, icy - 4.5);
+          } else {
+            ctx.moveTo(icx - 6.5, icy - 3); ctx.lineTo(icx + 6.5, icy - 3); ctx.lineTo(icx + 3.2, icy - 6.2);
+            ctx.moveTo(icx + 6.5, icy + 3); ctx.lineTo(icx - 6.5, icy + 3); ctx.lineTo(icx - 3.2, icy + 6.2);
+          }
+          ctx.stroke();
+        }
+
+        // Card Title & Subtitle
         ctx.fillStyle = '#FFFFFF';
         ctx.font = `500 15.5px ${fontFamily}`;
         const t1 = msg.type === 'redpacket' ? (msg.greeting || '恭喜发财，大吉大利') : `¥${msg.amount || '0.00'}`;
-        ctx.fillText(t1.slice(0, 12), bx + 53, by + 31);
+        ctx.fillText(t1.slice(0, 11), bx + 56, by + 29);
         ctx.font = `12px ${fontFamily}`;
-        ctx.fillStyle = 'rgba(255,255,255,0.9)';
-        const t2 = msg.type === 'redpacket' ? (msg.status || (msg.claimed ? '已领取' : '查看红包')) : (msg.note || msg.status || '转账给你');
-        ctx.fillText(t2.slice(0, 14), bx + 53, by + 50);
-        // Footer
-        ctx.fillStyle = '#8C8C8C';
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        const t2 = msg.type === 'redpacket' ? (msg.status || (msg.claimed ? '已领取' : '')) : (msg.note || msg.status || '转账给你');
+        if (t2) ctx.fillText(t2.slice(0, 13), bx + 56, by + 47);
+
+        // Subtle inner divider & footer inside orange card
+        ctx.fillStyle = 'rgba(255,255,255,0.24)';
+        ctx.fillRect(bx + 14, by + bh - 22, bw - 28, 0.6);
+        ctx.fillStyle = 'rgba(255,255,255,0.82)';
         ctx.font = `11px ${fontFamily}`;
-        ctx.fillText(msg.type === 'redpacket' ? '微信红包 · 模拟' : '微信转账 · 模拟', bx + 12, by + bh - 7);
+        ctx.fillText(msg.type === 'redpacket' ? '微信红包' : '微信转账', bx + 14, by + bh - 7);
       } else if (msg.type === 'link') {
         ctx.fillStyle = '#FFFFFF';
         roundRect(ctx, bx, by, bw, bh, 5);
@@ -393,12 +401,12 @@ window.WxExport = (function () {
     }
 
     // Bottom Attribution Footer
-    ctx.fillStyle = '#E4E4E4';
+    ctx.fillStyle = '#E5E5E5';
     ctx.fillRect(0, totalHeight - footerH, WIDTH, footerH);
-    ctx.fillStyle = '#7A7A7A';
+    ctx.fillStyle = '#888888';
     ctx.font = `11px ${fontFamily}`;
     ctx.textAlign = 'center';
-    ctx.fillText('由「微聊模拟」生成 · 伪造聊天记录 · 仅供娱乐演示 · 含隐形溯源水印', WIDTH / 2, totalHeight - 15);
+    ctx.fillText('微聊模拟生成 · 伪造聊天记录 · 仅供娱乐演示 · 含隐形数字水印', WIDTH / 2, totalHeight - 13);
     ctx.textAlign = 'left';
 
     // Mandatory Visible Diagonal Repeating Watermark Baked Directly Onto Pixels
@@ -408,15 +416,15 @@ window.WxExport = (function () {
     const wmOp = window.WxWatermark.clampRoomOpacity(state.watermark.opacity);
     ctx.save();
     ctx.fillStyle = `rgba(24, 24, 24, ${wmOp.toFixed(3)})`;
-    ctx.font = `500 13px ${fontFamily}`;
+    ctx.font = `500 12.5px ${fontFamily}`;
     ctx.textAlign = 'center';
-    const stepX = state.watermark.density === 'dense' ? 190 : (state.watermark.density === 'loose' ? 290 : 230);
-    const stepY = state.watermark.density === 'dense' ? 115 : (state.watermark.density === 'loose' ? 170 : 140);
-    for (let gy = -40; gy < totalHeight + 120; gy += stepY) {
-      for (let gx = -60; gx < WIDTH + 120; gx += stepX) {
+    const stepX = state.watermark.density === 'dense' ? 245 : (state.watermark.density === 'loose' ? 355 : 295);
+    const stepY = state.watermark.density === 'dense' ? 135 : (state.watermark.density === 'loose' ? 200 : 165);
+    for (let gy = 20; gy < totalHeight + 120; gy += stepY) {
+      for (let gx = -40; gx < WIDTH + 180; gx += stepX) {
         ctx.save();
-        ctx.translate(gx + ((Math.floor(gy / stepY) % 2) * 70), gy);
-        ctx.rotate(-24 * Math.PI / 180);
+        ctx.translate(gx + ((Math.floor(gy / stepY) % 2) * 95), gy);
+        ctx.rotate(-22 * Math.PI / 180);
         ctx.fillText(wmText, 0, 0);
         ctx.restore();
       }

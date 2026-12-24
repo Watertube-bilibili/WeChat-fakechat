@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
-"""Playwright verification for WeChat-fakechat UI & dual watermark round-trip."""
+"""Playwright verification for WeChat-fakechat v1.1.0 UI, SVG icons, & dual watermark round-trip."""
 import http.server
-import os
 import socketserver
 import threading
 import base64
@@ -38,34 +37,46 @@ def main():
         page.goto(f"http://127.0.0.1:{port}/index.html", wait_until="networkidle")
         page.wait_for_timeout(400)
 
-        # 1. Disclaimer gate screenshot
+        # 1. Disclaimer gate
         page.screenshot(path=str(OUT_DIR / "01_disclaimer.png"))
         page.check("#dg-check")
         page.click("#dg-accept")
         page.wait_for_timeout(300)
 
-        # 2. Main Chat List (Pinned + Collapsed Pinned + Subscription Folder + Folded Chats)
+        # 2. Main Chat List
         page.screenshot(path=str(OUT_DIR / "02_chats_list.png"))
 
-        # Test expanding collapsed pinned chat strip
+        # Top-right '+' dark popover menu
+        page.locator("#main-header-actions .wx-icon-btn").nth(1).click()
+        page.wait_for_timeout(220)
+        page.screenshot(path=str(OUT_DIR / "02c_plus_dropdown.png"))
+        page.click("#plus-dropdown-backdrop")
+        page.wait_for_timeout(150)
+
+        # Expand collapsed pinned chat strip
         if page.locator(".pinned-collapse-row").count() > 0:
             page.locator(".pinned-collapse-row").click()
             page.wait_for_timeout(200)
             page.screenshot(path=str(OUT_DIR / "02b_chats_expanded_pinned.png"))
 
-        # 3. Chat Room (Private: Alice with voice, transfer, quote, recall)
+        # 3. Private Chat Room (idle pure WeChat 8.0 look)
         page.locator(".chat-row", has_text="陈小雨").click()
         page.wait_for_timeout(350)
         page.screenshot(path=str(OUT_DIR / "03_chat_room_private.png"))
 
-        # 4. Long-press context menu on a message (right-click trigger)
+        # 4. Long-press context menu (monochrome white SVGs + arrow)
         page.locator(".msg-hit-target").first.click(button="right")
         page.wait_for_timeout(250)
         page.screenshot(path=str(OUT_DIR / "04_msg_context_menu.png"))
         page.click("#ctx-backdrop")
         page.wait_for_timeout(150)
 
-        # 5. Export Canvas & verify BOTH visible & invisible LSB watermark round-trip!
+        # 4b. Open '+' tools drawer (reveals sender switcher + monochrome WeChat 8.0 tool grid)
+        page.click("#cr-plus-btn")
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT_DIR / "03b_chat_plus_drawer.png"))
+
+        # 5. Export Canvas & verify BOTH visible & invisible LSB watermark round-trip
         result = page.evaluate("""async () => {
             const chat = window.WxStore.getChat('chat_alice');
             const state = window.WxStore.getState();
@@ -88,7 +99,7 @@ def main():
         (OUT_DIR / "05_exported_watermarked_chat.png").write_bytes(png_bytes)
         print(f"OK LSB watermark verified ({result['w']}x{result['h']}): {result['payload']}")
 
-        # Pop back and open Group Chat (Work Group with 7-member collage, link card, names)
+        # 6. Group Chat
         page.click("#cr-back")
         page.wait_for_timeout(250)
         page.locator(".chat-row", has_text="相亲相爱一家人").click()
@@ -97,21 +108,21 @@ def main():
         page.click("#cr-back")
         page.wait_for_timeout(250)
 
-        # 6. Official Account Folder (订阅号消息)
+        # 7. Official Account Folder (订阅号消息)
         page.locator(".chat-row", has_text="订阅号消息").click()
         page.wait_for_timeout(350)
         page.screenshot(path=str(OUT_DIR / "07_official_folder.png"))
         page.click("#oa-back")
         page.wait_for_timeout(250)
 
-        # 7. Folded Chats Page (折叠的聊天)
+        # 8. Folded Chats Page (折叠的聊天)
         page.locator(".chat-row", has_text="折叠的聊天").click()
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT_DIR / "08_folded_chats.png"))
         page.click("#fp-back")
         page.wait_for_timeout(250)
 
-        # 8. Contacts, Discover, Me Tabs
+        # 9. Contacts, Discover, Me Tabs
         page.click('[data-tab="contacts"]')
         page.wait_for_timeout(250)
         page.screenshot(path=str(OUT_DIR / "09_contacts.png"))
@@ -120,19 +131,19 @@ def main():
         page.wait_for_timeout(250)
         page.screenshot(path=str(OUT_DIR / "10_discover.png"))
 
-        page.click('[data-tab="me"]')
-        page.wait_for_timeout(250)
-        page.screenshot(path=str(OUT_DIR / "11_me_tab.png"))
-
-        # 9. Bulk Generator Modal
-        page.locator(".wx-cell", has_text="批量生成聊天").click()
+        # Bulk Generator Modal via Discover -> 小程序
+        page.locator("#tab-discover .wx-cell", has_text="小程序").click()
         page.wait_for_timeout(300)
         page.screenshot(path=str(OUT_DIR / "12_bulk_modal.png"))
         page.click("#modal-close-btn")
         page.wait_for_timeout(200)
 
-        # 10. Settings / Watermark Enforcement
-        page.locator(".wx-cell", has_text="设置与免责声明").click()
+        page.click('[data-tab="me"]')
+        page.wait_for_timeout(250)
+        page.screenshot(path=str(OUT_DIR / "11_me_tab.png"))
+
+        # Settings / Watermark Enforcement via Me -> 设置
+        page.locator("#tab-me .wx-cell", has_text="设置").click()
         page.wait_for_timeout(250)
         page.screenshot(path=str(OUT_DIR / "13_settings_watermark.png"))
 

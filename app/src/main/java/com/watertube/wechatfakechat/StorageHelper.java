@@ -28,7 +28,7 @@ import java.nio.charset.StandardCharsets;
  * FileProvider sharing, and safe image resizing to data URLs.
  */
 public final class StorageHelper {
-    private static final String STATE_FILE = "wechat_sim_state.json";
+    private static final String STATE_FILE = "wechat_sim_state_v2.json";
 
     private StorageHelper() {}
 

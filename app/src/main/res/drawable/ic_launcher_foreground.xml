@@ -7,23 +7,26 @@
     <path
         android:fillColor="#07C160"
         android:pathData="M0,0h108v108h-108z" />
-    <!-- Friendly dual chat bubble silhouette clearly symbolizing mock chat -->
+    <!-- Classic overlapping dual chat bubbles -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M48,30C33.6,30 22,39.5 22,51.2c0,6.6 3.7,12.5 9.5,16.4l-2.4,8.9 10.6,-5.4c2.7,0.7 5.5,1.1 8.3,1.1 14.4,0 26,-9.5 26,-21.2S62.4,30 48,30z" />
+        android:pathData="M45,29C32.3,29 22,37.4 22,47.8c0,5.7 3.1,10.8 8.0,14.3l-2.1,7.1 8.1,-4.2c2.8,1.0 5.8,1.5 9.0,1.5 12.7,0 23,-8.4 23,-18.7S57.7,29 45,29z" />
     <path
         android:fillColor="#07C160"
-        android:pathData="M39,46a3,3 0 1,0 0.01,0zM57,46a3,3 0 1,0 0.01,0z" />
-    <!-- Subtle diagonal corner ribbon marker indicating simulation -->
+        android:pathData="M37.5,44.5m-2.7,0a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0" />
+    <path
+        android:fillColor="#07C160"
+        android:pathData="M52.5,44.5m-2.7,0a2.7,2.7 0 1,0 5.4,0a2.7,2.7 0 1,0 -5.4,0" />
+    <!-- Secondary front-right chat bubble -->
     <path
         android:fillColor="#FFFFFF"
-        android:fillAlpha="0.92"
-        android:pathData="M62,56m-14,0a14,14 0 1,0 28,0a14,14 0 1,0 -28,0" />
-    <path
-        android:fillColor="#07C160"
-        android:pathData="M56,56l4,4 8,-8"
         android:strokeColor="#07C160"
-        android:strokeWidth="3.5"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round" />
+        android:strokeWidth="2.6"
+        android:pathData="M65.5,47.5c-10.5,0 -19,6.9 -19,15.4s8.5,15.4 19,15.4c2.5,0 4.9,-0.4 7.1,-1.1l6.6,3.4 -1.7,-5.8c4.3,-2.9 7.0,-7.1 7.0,-11.9 0,-8.5 -8.5,-15.4 -19,-15.4z" />
+    <path
+        android:fillColor="#07C160"
+        android:pathData="M59.2,59.8m-2.3,0a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0" />
+    <path
+        android:fillColor="#07C160"
+        android:pathData="M71.8,59.8m-2.3,0a2.3,2.3 0 1,0 4.6,0a2.3,2.3 0 1,0 -4.6,0" />
 </vector>

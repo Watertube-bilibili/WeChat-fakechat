@@ -352,24 +352,11 @@ window.WxUI = (function () {
 
     if (wrap.children.length === 0) {
       wrap.innerHTML = `<div class="quick-empty-bar">
-        <div>当前没有会话记录</div>
-        <div style="margin-top:6px;font-size:12.5px;color:#AAA;">可手动新增，或傻瓜式一键生成满满的微信列表</div>
+        <div>暂无聊天记录</div>
+        <div style="margin-top:6px;font-size:12.5px;color:#AAA;">点击右上角「+」可新建单聊/群聊，或一键批量生成</div>
         <button class="wx-btn-green" id="btn-empty-bulk">一键批量生成演示</button>
       </div>`;
       wrap.querySelector('#btn-empty-bulk').onclick = () => openBulkModal();
-    } else {
-      const footer = document.createElement('div');
-      footer.className = 'chat-list-footer-hint';
-      footer.innerHTML = `<div>以上为模拟演示界面 · 长按会话可置顶 / 折叠 / 编辑</div>
-        <div class="chat-list-footer-actions">
-          <button class="mini-pill-btn" id="qf-add">+ 新建聊天</button>
-          <button class="mini-pill-btn" id="qf-bulk">批量生成</button>
-          <button class="mini-pill-btn" id="qf-ocr">截图导入</button>
-        </div>`;
-      footer.querySelector('#qf-add').onclick = () => openChatEditorModal(null);
-      footer.querySelector('#qf-bulk').onclick = () => openBulkModal();
-      footer.querySelector('#qf-ocr').onclick = () => startOcrImportFlow(null);
-      wrap.appendChild(footer);
     }
 
     container.appendChild(wrap);
@@ -416,7 +403,7 @@ window.WxUI = (function () {
         })
       },
       {
-        label: chat.pinned ? '取消置顶' : '置顶聊天',
+        label: chat.pinned ? '取消置顶' : '置顶该聊天',
         action: () => Store.update((s) => {
           const c = s.chats.find((t) => t.id === chat.id);
           if (c) { c.pinned = !c.pinned; if (!c.pinned) c.pinnedCollapsed = false; }
@@ -425,7 +412,7 @@ window.WxUI = (function () {
     ];
     if (chat.pinned) {
       items.push({
-        label: chat.pinnedCollapsed ? '移出折叠置顶' : '折叠该置顶',
+        label: chat.pinnedCollapsed ? '取消折叠置顶' : '折叠该置顶',
         action: () => Store.update((s) => {
           const c = s.chats.find((t) => t.id === chat.id);
           if (c) c.pinnedCollapsed = !c.pinnedCollapsed;
@@ -434,20 +421,20 @@ window.WxUI = (function () {
     }
     items.push(
       {
-        label: chat.folded ? '移出折叠的聊天' : '折叠该聊天',
+        label: chat.folded ? '取消折叠该聊天' : '折叠该聊天',
         action: () => Store.update((s) => {
           const c = s.chats.find((t) => t.id === chat.id);
           if (c) { c.folded = !c.folded; if (c.folded) { c.pinned = false; c.muted = true; } }
         })
       },
       {
-        label: chat.muted ? '取消免打扰' : '消息免打扰',
+        label: chat.muted ? '开启新消息提醒' : '消息免打扰',
         action: () => Store.update((s) => {
           const c = s.chats.find((t) => t.id === chat.id);
           if (c) c.muted = !c.muted;
         })
       },
-      { label: '编辑会话', action: () => openChatEditorModal(chat) },
+      { label: '编辑会话资料', action: () => openChatEditorModal(chat) },
       {
         label: '删除该聊天',
         danger: true,
@@ -462,16 +449,76 @@ window.WxUI = (function () {
   function openSubFolderMenu(x, y) {
     showContextList(x, y, [
       { label: '新增公众号', action: () => openOaEditorModal(null) },
-      { label: '一键添加公众号包', action: () => applyPresetPack('oa', false) },
+      { label: '一键填充公众号', action: () => applyPresetPack('oa', false) },
       {
-        label: '隐藏订阅号文件夹',
+        label: '隐藏订阅号消息',
         danger: true,
         action: () => Store.update((s) => { s.ui.showSubFolder = false; })
       }
     ]);
   }
 
-  // Contacts Tab (通讯录)
+  // Pinyin First-Letter Helper for Authentic WeChat Contacts A-Z Grouping
+  const PINYIN_BOUNDARIES = [
+    ['A', '阿'], ['B', '芭'], ['C', '擦'], ['D', '搭'], ['E', '蛾'],
+    ['F', '发'], ['G', '噶'], ['H', '哈'], ['J', '击'], ['K', '喀'],
+    ['L', '垃'], ['M', '妈'], ['N', '拿'], ['O', '哦'], ['P', '啪'],
+    ['Q', '期'], ['R', '然'], ['S', '撒'], ['T', '塌'], ['W', '挖'],
+    ['X', '昔'], ['Y', '压'], ['Z', '匝']
+  ];
+  let zhCollator = null;
+  try { zhCollator = new Intl.Collator('zh-Hans-u-co-pinyin'); } catch (e) {}
+
+  function getInitialLetter(name) {
+    const ch = String(name || '').trim().charAt(0);
+    if (!ch) return '#';
+    if (/[A-Za-z]/.test(ch)) return ch.toUpperCase();
+    if (zhCollator) {
+      let matched = '#';
+      for (let i = 0; i < PINYIN_BOUNDARIES.length; i++) {
+        if (zhCollator.compare(ch, PINYIN_BOUNDARIES[i][1]) >= 0) {
+          matched = PINYIN_BOUNDARIES[i][0];
+        } else {
+          break;
+        }
+      }
+      return matched;
+    }
+    return '#';
+  }
+
+  function openGroupsListPage() {
+    pushSubpage('groups_list', (el) => {
+      const groups = Store.getState().chats.filter((c) => c.type === 'group');
+      el.innerHTML = `
+        <header class="wx-header has-border">
+          <div class="wx-header-left">
+            <button class="wx-back-btn" id="gl-back">${I.icons.back}</button>
+            <div class="wx-header-title">群聊</div>
+          </div>
+          <div class="wx-header-actions">
+            <button class="wx-icon-btn" id="gl-add">${I.icons.plusCircle}</button>
+          </div>
+        </header>
+        <div class="subpage-body" style="background:#FFF;">
+          <div id="gl-rows"></div>
+          <div class="contacts-footer-count">${groups.length} 个群聊</div>
+        </div>
+      `;
+      el.querySelector('#gl-back').onclick = popSubpage;
+      el.querySelector('#gl-add').onclick = () => openChatEditorModal(null, 'group');
+      const box = el.querySelector('#gl-rows');
+      groups.forEach((c) => {
+        const r = document.createElement('div');
+        r.className = 'contacts-row';
+        r.innerHTML = `<div class="contacts-avatar">${renderGroupAvatarHtml(c).replace(/48px/g, '40px')}</div><div class="contacts-name">${esc(c.name)}</div>`;
+        r.onclick = () => openChatRoom(c.id);
+        box.appendChild(r);
+      });
+    }, '#EDEDED');
+  }
+
+  // Contacts Tab (通讯录 — Authentic A-Z Sections + Right-Side Alphabet Index Bar)
   function renderContactsTab() {
     const state = Store.getState();
     const container = document.getElementById('tab-contacts');
@@ -480,19 +527,28 @@ window.WxUI = (function () {
 
     const topItems = [
       { name: '新的朋友', icon: I.specialAvatars.newFriends, action: () => openChatEditorModal(null, 'private') },
-      { name: '仅聊天的朋友', icon: I.specialAvatars.chatOnly, action: () => showToast('可在「微信」页长按会话编辑') },
-      { name: '群聊', icon: I.specialAvatars.groupIcon, action: () => openChatEditorModal(null, 'group') },
-      { name: '标签', icon: I.specialAvatars.tagIcon, action: () => showToast(`当前共有 ${privates.length} 位好友 · ${groups.length} 个群聊`) },
+      { name: '仅聊天的朋友', icon: I.specialAvatars.chatOnly, action: () => showToast('可在聊天列表长按编辑任意好友') },
+      { name: '群聊', icon: I.specialAvatars.groupIcon, action: () => openGroupsListPage() },
+      { name: '标签', icon: I.specialAvatars.tagIcon, action: () => showToast(`${privates.length} 位朋友 · ${groups.length} 个群聊`) },
       { name: '公众号', icon: I.specialAvatars.oaIcon, action: () => openOfficialFolder() },
     ];
 
-    container.innerHTML = `<div style="background:#FFF;min-height:100%;padding-bottom:24px;">
+    // Bucket friends A-Z
+    const buckets = {};
+    privates.forEach((c) => {
+      const k = getInitialLetter(c.name);
+      if (!buckets[k]) buckets[k] = [];
+      buckets[k].push(c);
+    });
+    const letters = Object.keys(buckets).sort((a, b) => (a === '#' ? 1 : b === '#' ? -1 : a.localeCompare(b)));
+
+    const indexChars = ['↑', '☆', 'A','B','C','D','E','F','G','H','I','J','K','L','M','N','O','P','Q','R','S','T','U','V','W','X','Y','Z','#'];
+
+    container.innerHTML = `<div style="background:#FFF;min-height:100%;padding-bottom:24px;position:relative;">
       <div id="ct-top"></div>
-      <div class="contacts-section-title">群聊 (${groups.length})</div>
-      <div id="ct-groups"></div>
-      <div class="contacts-section-title">好友 (${privates.length})</div>
-      <div id="ct-friends"></div>
-      <div class="contacts-footer-count">${privates.length} 位联系人（模拟数据）</div>
+      <div id="ct-az"></div>
+      <div class="contacts-footer-count">${privates.length}个朋友</div>
+      <div class="alpha-index">${indexChars.map((ch) => `<span>${ch}</span>`).join('')}</div>
     </div>`;
 
     const topEl = container.querySelector('#ct-top');
@@ -504,48 +560,48 @@ window.WxUI = (function () {
       topEl.appendChild(r);
     });
 
-    const gEl = container.querySelector('#ct-groups');
-    groups.forEach((c) => {
-      const r = document.createElement('div');
-      r.className = 'contacts-row';
-      r.innerHTML = `<div class="contacts-avatar">${renderGroupAvatarHtml(c).replace('48px', '40px')}</div><div class="contacts-name">${esc(c.name)}</div>`;
-      r.onclick = () => openChatRoom(c.id);
-      gEl.appendChild(r);
-    });
-
-    const fEl = container.querySelector('#ct-friends');
-    privates.forEach((c) => {
-      const r = document.createElement('div');
-      r.className = 'contacts-row';
-      r.innerHTML = `<img class="contacts-avatar" src="${esc(c.avatar)}" alt="" /><div class="contacts-name">${esc(c.name)}</div>`;
-      r.onclick = () => openChatRoom(c.id);
-      fEl.appendChild(r);
+    const azEl = container.querySelector('#ct-az');
+    letters.forEach((letter) => {
+      const sec = document.createElement('div');
+      sec.className = 'contacts-section-title';
+      sec.textContent = letter;
+      azEl.appendChild(sec);
+      buckets[letter].forEach((c) => {
+        const r = document.createElement('div');
+        r.className = 'contacts-row';
+        r.innerHTML = `<img class="contacts-avatar" src="${esc(c.avatar)}" alt="" /><div class="contacts-name">${esc(c.name)}</div>`;
+        r.onclick = () => openChatRoom(c.id);
+        azEl.appendChild(r);
+      });
     });
   }
 
-  // Discover Tab (发现)
+  // Discover Tab (发现 — 100% Authentic WeChat 8.0 Icons & Groupings)
   function renderDiscoverTab() {
     const state = Store.getState();
     const container = document.getElementById('tab-discover');
-    const previewAva = (state.chats.find((c) => c.type === 'private' && !c.isSystem) || {}).avatar || I.avatarLibrary[1].src;
+    const previewAva = (state.chats.find((c) => c.type === 'private' && !c.isSystem) || {}).avatar || I.avatarLibrary[4].src;
 
     const groups = [
-      [{ id: 'moments', title: '朋友圈', icon: I.icons.discMoments, rightAvatar: previewAva, action: () => { Store.update((s) => { s.ui.discoverRedDot = false; }); showToast('模拟演示：朋友圈入口'); } }],
+      [{ id: 'moments', title: '朋友圈', icon: I.icons.discMoments, rightAvatar: previewAva, action: () => { Store.update((s) => { s.ui.discoverRedDot = false; }); showToast('朋友圈（模拟演示入口）'); } }],
       [
-        { title: '视频号', icon: I.icons.discChannels, action: () => showToast('模拟演示入口') },
-        { title: '直播', icon: I.icons.discLive, action: () => showToast('模拟演示入口') },
+        { title: '视频号', icon: I.icons.discChannels, action: () => showToast('视频号（模拟演示入口）') },
+        { title: '直播', icon: I.icons.discLive, action: () => showToast('直播（模拟演示入口）') },
       ],
       [
         { title: '扫一扫', icon: I.icons.discScan, action: () => startOcrImportFlow(null) },
-        { title: '摇一摇', icon: I.icons.discTopStories, action: () => showToast('模拟演示入口') },
+        { title: '摇一摇', icon: I.icons.discShake, action: () => showToast('摇一摇（模拟演示入口）') },
       ],
       [
         { title: '看一看', icon: I.icons.discTopStories, action: () => openOfficialFolder() },
         { title: '搜一搜', icon: I.icons.discSearch, action: () => openSearchModal() },
       ],
       [
-        { title: '小程序', icon: I.icons.discMini, value: '模拟器工具', action: () => openBulkModal() },
-        { title: '水印检测器', icon: I.icons.meService, value: '查验隐形水印', action: () => openVerifierPage() },
+        { title: '附近', icon: I.icons.discNearby, action: () => showToast('附近（模拟演示入口）') },
+        { title: '游戏', icon: I.icons.discGames, action: () => showToast('游戏（模拟演示入口）') },
+      ],
+      [
+        { title: '小程序', icon: I.icons.discMini, action: () => openBulkModal() },
       ]
     ];
 
@@ -570,7 +626,22 @@ window.WxUI = (function () {
     });
   }
 
-  // Me Tab (我) — Editable Avatar, Name, WXID, Status!
+  function openPluginHubModal() {
+    const body = openModal('模拟工坊（快捷工具）', `
+      <div class="wx-group" style="border-radius:8px;overflow:hidden;">
+        <div class="wx-cell no-icon" id="ph-profile"><div class="wx-cell-title">修改「我」的头像、昵称与微信号</div><div class="wx-cell-arrow">${I.icons.arrowRight}</div></div>
+        <div class="wx-cell no-icon" id="ph-bulk"><div class="wx-cell-title">傻瓜式一键批量生成会话 / 公众号</div><div class="wx-cell-arrow">${I.icons.arrowRight}</div></div>
+        <div class="wx-cell no-icon" id="ph-ocr"><div class="wx-cell-title">从聊天截图一键识别导入</div><div class="wx-cell-arrow">${I.icons.arrowRight}</div></div>
+        <div class="wx-cell no-icon" id="ph-verify"><div class="wx-cell-title">导出图隐形数字水印检测器</div><div class="wx-cell-arrow">${I.icons.arrowRight}</div></div>
+      </div>
+    `);
+    body.querySelector('#ph-profile').onclick = () => { closeModal(); openProfileEditor(); };
+    body.querySelector('#ph-bulk').onclick = () => { closeModal(); openBulkModal(); };
+    body.querySelector('#ph-ocr').onclick = () => { closeModal(); startOcrImportFlow(null); };
+    body.querySelector('#ph-verify').onclick = () => { closeModal(); openVerifierPage(); };
+  }
+
+  // Me Tab (我) — Authentic WeChat 8.0 Profile Card & Menu Cells
   function renderMeTab() {
     const state = Store.getState();
     const p = state.profile;
@@ -586,34 +657,35 @@ window.WxUI = (function () {
         <div class="me-wxid-row">
           <div class="me-wxid">微信号：${esc(p.wxid)}</div>
           <div class="me-qr-arrow">
-            <span id="me-qr-btn">${I.icons.qrMini}</span>
+            <span id="me-qr-btn" style="display:inline-flex;">${I.icons.qrMini}</span>
             ${I.icons.arrowRight}
           </div>
         </div>
         <div class="me-status-row">
           <button class="me-status-pill" id="me-status-btn">+ ${esc(p.status || '状态')}</button>
-          <button class="me-status-pill" id="me-edit-btn">编辑头像/昵称</button>
+          <button class="me-status-circle" id="me-more-btn" aria-label="更多状态"><svg viewBox="0 0 16 16" width="13" height="13"><circle cx="3.5" cy="8" r="1.15" fill="currentColor"/><circle cx="8" cy="8" r="1.15" fill="currentColor"/><circle cx="12.5" cy="8" r="1.15" fill="currentColor"/></svg></button>
         </div>
       </div>
     `;
     head.querySelector('#me-qr-btn').onclick = (e) => { e.stopPropagation(); openQrPage(); };
     head.querySelector('#me-status-btn').onclick = (e) => { e.stopPropagation(); openProfileEditor(); };
-    head.querySelector('#me-edit-btn').onclick = (e) => { e.stopPropagation(); openProfileEditor(); };
+    head.querySelector('#me-more-btn').onclick = (e) => { e.stopPropagation(); openProfileEditor(); };
     head.onclick = () => openProfileEditor();
     container.appendChild(head);
 
     const groups = [
-      [{ title: '服务', icon: I.icons.meService, value: '模拟钱包', action: () => openWalletPage() }],
+      [{ title: '服务', icon: I.icons.meService, action: () => openWalletPage() }],
       [
-        { title: '收藏', icon: I.icons.meFav, action: () => showToast('模拟演示：收藏夹') },
-        { title: '朋友圈', icon: I.icons.meMoments, action: () => showToast('模拟演示：个人相册') },
-        { title: '卡包', icon: I.icons.meCard, action: () => showToast('模拟演示：卡包') },
-        { title: '表情', icon: I.icons.meEmoji, action: () => showToast('模拟演示：表情商店') },
+        { title: '收藏', icon: I.icons.meFav, action: () => showToast('收藏（模拟演示）') },
+        { title: '朋友圈', icon: I.icons.meMoments, action: () => showToast('朋友圈相册（模拟演示）') },
+        { title: '卡包', icon: I.icons.meCard, action: () => showToast('卡包（模拟演示）') },
+        { title: '表情', icon: I.icons.meEmoji, action: () => showToast('表情（模拟演示）') },
       ],
       [
-        { title: '批量生成聊天', icon: I.icons.toolBatch, value: '一键铺满', action: () => openBulkModal() },
-        { title: '水印检测器', icon: I.icons.discScan, value: '核验截图', action: () => openVerifierPage() },
-        { title: '设置与免责声明', icon: I.icons.meSettings, action: () => openSettingsPage() },
+        { title: '插件', icon: I.icons.mePluginLab, value: '模拟工坊', action: () => openPluginHubModal() },
+      ],
+      [
+        { title: '设置', icon: I.icons.meSettings, action: () => openSettingsPage() },
       ]
     ];
 
@@ -636,19 +708,19 @@ window.WxUI = (function () {
     });
   }
 
-  // Top-right '+' Popover
+  // Top-right '+' Popover (Authentic WeChat 8.0 Dark Menu)
   function togglePlusDropdown() {
     const dd = document.getElementById('plus-dropdown');
     const bd = document.getElementById('plus-dropdown-backdrop');
     const isHidden = dd.classList.contains('hidden');
     if (!isHidden) { closePlusDropdown(); return; }
     const items = [
-      { icon: I.icons.menuChat, label: '新建单聊', action: () => openChatEditorModal(null, 'private') },
-      { icon: I.icons.menuGroup, label: '新建虚拟群聊', action: () => openChatEditorModal(null, 'group') },
-      { icon: I.icons.menuOa, label: '新建公众号', action: () => openOaEditorModal(null) },
-      { icon: I.icons.menuBatch, label: '批量一键生成', action: () => openBulkModal() },
-      { icon: I.icons.menuOcr, label: '截图导入聊天', action: () => startOcrImportFlow(null) },
-      { icon: I.icons.menuVerify, label: '隐形水印检测', action: () => openVerifierPage() },
+      { icon: I.icons.menuGroup, label: '发起群聊', action: () => openChatEditorModal(null, 'group') },
+      { icon: I.icons.menuAddFriend, label: '添加朋友', action: () => openChatEditorModal(null, 'private') },
+      { icon: I.icons.menuOa, label: '添加公众号', action: () => openOaEditorModal(null) },
+      { icon: I.icons.menuScan, label: '截图导入', action: () => startOcrImportFlow(null) },
+      { icon: I.icons.menuBatch, label: '批量生成', action: () => openBulkModal() },
+      { icon: I.icons.menuPay, label: '水印检测', action: () => openVerifierPage() },
     ];
     dd.innerHTML = '';
     items.forEach((it) => {
@@ -667,7 +739,7 @@ window.WxUI = (function () {
     document.getElementById('plus-dropdown-backdrop').classList.add('hidden');
   }
 
-  // Context Menu (list or 4-col grid bubble like WeChat)
+  // Context Menu (List mode for rows, 4-col Monochrome SVG Bubble with Arrow for messages)
   function showContextList(x, y, items) {
     const menu = document.getElementById('ctx-menu');
     const bd = document.getElementById('ctx-backdrop');
@@ -682,33 +754,42 @@ window.WxUI = (function () {
     });
     menu.classList.remove('hidden');
     bd.classList.remove('hidden');
-    positionPopover(menu, x, y);
+    positionPopover(menu, x, y, false);
   }
 
   function showContextGrid(x, y, items) {
     const menu = document.getElementById('ctx-menu');
     const bd = document.getElementById('ctx-backdrop');
-    menu.className = 'wx-ctx-menu';
+    menu.className = 'wx-ctx-menu has-arrow';
     menu.innerHTML = '';
     items.forEach((it) => {
       const b = document.createElement('button');
-      b.className = 'wx-ctx-grid-btn' + (it.danger ? ' danger' : '');
-      b.innerHTML = `<span>${esc(it.emoji)}</span><span>${esc(it.label)}</span>`;
+      b.className = 'wx-ctx-grid-btn';
+      b.innerHTML = `<span class="ctx-svg">${it.icon}</span><span>${esc(it.label)}</span>`;
       b.onclick = () => { closeContextMenu(); it.action(); };
       menu.appendChild(b);
     });
     menu.classList.remove('hidden');
     bd.classList.remove('hidden');
-    positionPopover(menu, x, y);
+    positionPopover(menu, x, y, true);
   }
 
-  function positionPopover(el, x, y) {
+  function positionPopover(el, x, y, withArrow = false) {
     const r = el.getBoundingClientRect();
-    let left = Math.max(10, Math.min(window.innerWidth - r.width - 10, x - r.width / 2));
+    let left = Math.max(12, Math.min(window.innerWidth - r.width - 12, x - r.width / 2));
     let top = y - r.height - 14;
-    if (top < 54) top = Math.min(window.innerHeight - r.height - 16, y + 16);
+    let arrowOnTop = false;
+    if (top < 54) {
+      top = Math.min(window.innerHeight - r.height - 16, y + 16);
+      arrowOnTop = true;
+    }
     el.style.left = `${left}px`;
     el.style.top = `${top}px`;
+    if (withArrow) {
+      const arrowX = Math.max(18, Math.min(r.width - 18, x - left));
+      el.style.setProperty('--arrow-x', `${arrowX}px`);
+      el.classList.toggle('arrow-top', arrowOnTop);
+    }
   }
 
   function closeContextMenu() {
@@ -791,17 +872,16 @@ window.WxUI = (function () {
     applyWatermarks();
   }
 
+  let senderStripVisible = false;
+
   // ---------------- CHAT ROOM ----------------
   function openChatRoom(chatId) {
     activeChatRoomId = chatId;
     activeDrawer = null;
+    senderStripVisible = false;
     const chat = Store.getChat(chatId);
     if (!chat) return;
-    if (chat.type === 'group' && chat.members && chat.members.length > 0) {
-      activeSenderMode = 'me';
-    } else {
-      activeSenderMode = 'me';
-    }
+    activeSenderMode = 'me';
     pushSubpage(`chat_${chatId}`, (el) => renderChatRoom(el, chatId), '#EDEDED');
   }
 
@@ -823,33 +903,32 @@ window.WxUI = (function () {
     const scrollPrev = el.querySelector('.chat-room-body');
     const prevScroll = scrollPrev ? scrollPrev.scrollTop : -1;
     const titleStr = chat.type === 'group' ? `${chat.name}(${chat.memberCount || (chat.members || []).length || 3})` : chat.name;
+    const showStrip = senderStripVisible || !!activeDrawer;
 
     el.innerHTML = `
       <header class="wx-header has-border">
         <div class="wx-header-left">
           <button class="wx-back-btn" id="cr-back">${I.icons.back}</button>
           <div class="wx-header-title">${esc(titleStr)}</div>
-          <span class="wx-header-sub-badge">模拟</span>
+          ${chat.muted ? `<span class="chat-mute-icon" style="margin-left:5px;">${I.icons.muteBell}</span>` : ''}
         </div>
         <div class="wx-header-actions">
-          <button class="wx-icon-btn" id="cr-export" title="保存带水印截图">${I.icons.camera}</button>
           <button class="wx-icon-btn" id="cr-more">${I.icons.more}</button>
         </div>
       </header>
-      <div class="chat-sim-notice">${I.icons.shield}<span>虚构模拟聊天记录 · 含强制可见水印与导出隐形水印 · 仅供娱乐</span></div>
       <div class="subpage-body chat-room-body" id="cr-body">
         <div class="watermark-layer watermark-room" id="cr-wm"></div>
         <div id="cr-msgs"></div>
       </div>
       <div class="chat-composer-wrap">
-        <div class="chat-sender-strip">
-          <span style="flex-shrink:0;">发言:</span>
+        <div class="chat-sender-strip ${showStrip ? '' : 'hidden'}" id="cr-sender-strip">
+          <span style="flex-shrink:0;">发言人:</span>
           <div class="sender-chip-group" id="cr-sender-chips"></div>
-          <button class="mini-pill-btn" id="cr-quick-ocr" style="padding:2px 8px;flex-shrink:0;">截图导入</button>
+          <button class="mini-pill-btn" id="cr-hide-strip" style="padding:2px 8px;flex-shrink:0;color:#666;">收起</button>
         </div>
         <div class="chat-input-bar">
           <button class="chat-bar-btn" id="cr-voice-btn">${activeDrawer === 'voice' ? I.icons.keyboardBtn : I.icons.voiceBtn}</button>
-          <textarea rows="1" class="chat-text-input" id="cr-input" placeholder="输入模拟消息..."></textarea>
+          <textarea rows="1" class="chat-text-input" id="cr-input" placeholder=""></textarea>
           <button class="chat-bar-btn" id="cr-emoji-btn">${I.icons.emojiBtn}</button>
           <button class="chat-bar-btn" id="cr-plus-btn">${I.icons.plusBarBtn}</button>
           <button class="chat-send-btn hidden" id="cr-send-btn">发送</button>
@@ -859,9 +938,11 @@ window.WxUI = (function () {
     `;
 
     el.querySelector('#cr-back').onclick = popSubpage;
-    el.querySelector('#cr-export').onclick = () => runExportChat(chat, false);
     el.querySelector('#cr-more').onclick = () => openChatRoomSettings(chat);
-    el.querySelector('#cr-quick-ocr').onclick = () => startOcrImportFlow(chat.id);
+    el.querySelector('#cr-hide-strip').onclick = () => {
+      senderStripVisible = false;
+      el.querySelector('#cr-sender-strip').classList.add('hidden');
+    };
 
     // Sender Switcher Chips
     const chipBox = el.querySelector('#cr-sender-chips');
@@ -869,7 +950,7 @@ window.WxUI = (function () {
       const btn = document.createElement('button');
       btn.className = 'sender-chip' + (activeSenderMode === id ? ' active' : '');
       btn.innerHTML = `<img src="${esc(ava)}" alt="" /><span>${esc(label)}</span>`;
-      btn.onclick = () => { activeSenderMode = id; refreshTopSubpage(); };
+      btn.onclick = () => { activeSenderMode = id; senderStripVisible = true; refreshTopSubpage(); };
       chipBox.appendChild(btn);
     };
     addChip('me', '我', state.profile.avatar);
@@ -885,8 +966,18 @@ window.WxUI = (function () {
       msgsEl.appendChild(createMessageEl(chat, msg, idx, state));
     });
 
-    // Apply watermark covering full scrollable content height
+    // Tapping empty chat body collapses open drawers for clean WeChat feel
     const bodyEl = el.querySelector('#cr-body');
+    bodyEl.addEventListener('click', (e) => {
+      if (e.target === bodyEl || e.target.id === 'cr-msgs') {
+        if (activeDrawer) {
+          activeDrawer = null;
+          el.querySelector('#cr-drawer').classList.add('hidden');
+        }
+      }
+    });
+
+    // Apply mandatory watermark covering full scrollable content height
     const wmEl = el.querySelector('#cr-wm');
     WM.applyToElement(wmEl, state.watermark, false);
     setTimeout(() => {
@@ -896,10 +987,14 @@ window.WxUI = (function () {
     if (prevScroll < 0) bodyEl.scrollTop = bodyEl.scrollHeight;
     else bodyEl.scrollTop = prevScroll;
 
-    // Input interactions
+    // Input interactions (focusing input reveals sender switcher strip seamlessly)
     const input = el.querySelector('#cr-input');
     const sendBtn = el.querySelector('#cr-send-btn');
     const plusBtn = el.querySelector('#cr-plus-btn');
+    input.addEventListener('focus', () => {
+      senderStripVisible = true;
+      el.querySelector('#cr-sender-strip').classList.remove('hidden');
+    });
     const syncSend = () => {
       const hasText = input.value.trim().length > 0;
       sendBtn.classList.toggle('hidden', !hasText);
@@ -925,10 +1020,12 @@ window.WxUI = (function () {
 
     el.querySelector('#cr-emoji-btn').onclick = () => {
       activeDrawer = activeDrawer === 'emoji' ? null : 'emoji';
+      if (activeDrawer) { senderStripVisible = true; el.querySelector('#cr-sender-strip').classList.remove('hidden'); }
       renderChatDrawer(el, chat);
     };
     el.querySelector('#cr-plus-btn').onclick = () => {
       activeDrawer = activeDrawer === 'plus' ? null : 'plus';
+      if (activeDrawer) { senderStripVisible = true; el.querySelector('#cr-sender-strip').classList.remove('hidden'); }
       renderChatDrawer(el, chat);
     };
     el.querySelector('#cr-voice-btn').onclick = () => {
@@ -1008,7 +1105,7 @@ window.WxUI = (function () {
               ${msg.status ? `<div class="msg-pay-sub">${esc(msg.status)}</div>` : ''}
             </div>
           </div>
-          <div class="msg-pay-footer"><span>微信红包</span><span>模拟</span></div>
+          <div class="msg-pay-footer"><span>微信红包</span></div>
         </div>
       </div>`;
     } else if (msg.type === 'transfer') {
@@ -1021,7 +1118,7 @@ window.WxUI = (function () {
               <div class="msg-pay-sub">${esc(msg.note || msg.status || '转账给你')}</div>
             </div>
           </div>
-          <div class="msg-pay-footer"><span>微信转账</span><span>模拟</span></div>
+          <div class="msg-pay-footer"><span>微信转账</span></div>
         </div>
       </div>`;
     } else if (msg.type === 'link') {
@@ -1046,6 +1143,22 @@ window.WxUI = (function () {
       </div>
     `;
 
+    // Tapping an avatar switches active speaker immediately
+    row.querySelector('.msg-avatar').onclick = () => {
+      if (isMe) {
+        activeSenderMode = 'me';
+        showToast('已切换发言人：我');
+      } else if (chat.type === 'group' && msg.senderId) {
+        activeSenderMode = msg.senderId;
+        showToast(`已切换发言人：${msg.senderName || '群成员'}`);
+      } else {
+        activeSenderMode = 'other';
+        showToast(`已切换发言人：${chat.name}`);
+      }
+      senderStripVisible = true;
+      refreshTopSubpage();
+    };
+
     const hit = row.querySelector('.msg-hit-target');
     bindLongPress(hit, (x, y) => openMessageMenu(chat, msg, idx, x, y), () => {
       if (msg.type === 'image' && msg.image) {
@@ -1061,7 +1174,7 @@ window.WxUI = (function () {
           const c = s.chats.find((t) => t.id === chat.id);
           if (c && c.messages[idx]) {
             c.messages[idx].claimed = !c.messages[idx].claimed;
-            c.messages[idx].status = c.messages[idx].claimed ? '已领取' : (msg.type === 'transfer' ? '待收款' : '查看红包');
+            c.messages[idx].status = c.messages[idx].claimed ? (msg.type === 'transfer' ? '已被接收' : '已领取') : (msg.type === 'transfer' ? '待收款' : '');
           }
         });
         refreshTopSubpage();
@@ -1070,14 +1183,15 @@ window.WxUI = (function () {
     return row;
   }
 
-  // Long-press Message Dark Bubble Menu (修改 / 换边 / 复制 / 上下移动 / 插入 / 删除)
+  // Long-press Message Dark Bubble Menu (Authentic Monochrome White SVGs + Pointer Arrow)
   function openMessageMenu(chat, msg, idx, x, y) {
     const items = [
-      { emoji: '✏️', label: '修改', action: () => openMessageEditorModal(chat, msg, idx) },
+      { icon: I.icons.ctxCopy, label: '复制', action: () => { navigator.clipboard?.writeText(msg.text || msg.greeting || msg.title || ''); showToast('已复制'); } },
+      { icon: I.icons.ctxEdit, label: '修改', action: () => openMessageEditorModal(chat, msg, idx) },
     ];
     if (msg.type !== 'time' && msg.type !== 'system') {
       items.push({
-        emoji: '⇄', label: '换边', action: () => Store.update((s) => {
+        icon: I.icons.ctxSwap, label: '换边', action: () => Store.update((s) => {
           const c = s.chats.find((t) => t.id === chat.id);
           if (!c || !c.messages[idx]) return;
           const m = c.messages[idx];
@@ -1102,11 +1216,10 @@ window.WxUI = (function () {
       });
     }
     items.push(
-      { emoji: '📋', label: '复制', action: () => { navigator.clipboard?.writeText(msg.text || msg.greeting || msg.title || ''); showToast('已复制内容'); } },
-      { emoji: '➕', label: '下方插入', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'text', text: '' }), idx + 1, true) },
-      { emoji: '⬆️', label: '上移', action: () => moveMessage(chat.id, idx, -1) },
-      { emoji: '⬇️', label: '下移', action: () => moveMessage(chat.id, idx, 1) },
-      { emoji: '🔁', label: '撤回', action: () => Store.update((s) => {
+      { icon: I.icons.ctxQuote, label: '插入', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'text', text: '' }), idx + 1, true) },
+      { icon: I.icons.ctxUp, label: '上移', action: () => moveMessage(chat.id, idx, -1) },
+      { icon: I.icons.ctxDown, label: '下移', action: () => moveMessage(chat.id, idx, 1) },
+      { icon: I.icons.ctxRecall, label: '撤回', action: () => Store.update((s) => {
         const c = s.chats.find((t) => t.id === chat.id);
         if (c && c.messages[idx]) {
           c.messages[idx] = { id: msg.id, type: 'system', text: msg.sender === 'me' ? '你撤回了一条消息' : `"${msg.senderName || c.name}" 撤回了一条消息`, reedit: msg.sender === 'me' };
@@ -1114,7 +1227,7 @@ window.WxUI = (function () {
         }
         refreshTopSubpage();
       }) },
-      { emoji: '🗑️', label: '删除', danger: true, action: () => Store.update((s) => {
+      { icon: I.icons.ctxDelete, label: '删除', action: () => Store.update((s) => {
         const c = s.chats.find((t) => t.id === chat.id);
         if (c) { c.messages.splice(idx, 1); Store.refreshChatPreview(c); }
         refreshTopSubpage();
@@ -1152,18 +1265,18 @@ window.WxUI = (function () {
       });
     } else if (activeDrawer === 'plus') {
       const tools = [
-        { icon: I.icons.toolAlbum, label: '图片消息', action: () => pickImage((url) => appendMessageToChat(chat.id, buildMsgWithActiveSender(chat, { type: 'image', image: url }))) },
+        { icon: I.icons.toolAlbum, label: '相册', action: () => pickImage((url) => appendMessageToChat(chat.id, buildMsgWithActiveSender(chat, { type: 'image', image: url }))) },
+        { icon: I.icons.toolCamera, label: '保存截图', action: () => runExportChat(chat, false) },
+        { icon: I.icons.toolVoice, label: '语音', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'voice', duration: 6, unread: activeSenderMode !== 'me', transcript: '' }), -1, true) },
+        { icon: I.icons.toolSpeaker, label: '切换发言', action: () => { senderStripVisible = true; refreshTopSubpage(); } },
+        { icon: I.icons.toolRedPacket, label: '红包', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'redpacket', greeting: '恭喜发财，大吉大利', status: '', claimed: false }), -1, true) },
+        { icon: I.icons.toolTransfer, label: '转账', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'transfer', amount: '200.00', note: '请喝奶茶', status: '待收款', claimed: false }), -1, true) },
         { icon: I.icons.toolOcr, label: '截图导入', action: () => startOcrImportFlow(chat.id) },
-        { icon: I.icons.toolRedPacket, label: '模拟红包', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'redpacket', greeting: '恭喜发财，大吉大利', status: '查看红包', claimed: false }), -1, true) },
-        { icon: I.icons.toolTransfer, label: '模拟转账', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'transfer', amount: '200.00', note: '请喝奶茶', status: '待收款', claimed: false }), -1, true) },
-        { icon: I.icons.toolVoice, label: '语音消息', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'voice', duration: 6, unread: activeSenderMode !== 'me', transcript: '' }), -1, true) },
         { icon: I.icons.toolTime, label: '时间戳', action: () => openMessageEditorModal(chat, { type: 'time', text: '14:30' }, -1, true) },
-        { icon: I.icons.toolSystem, label: '系统/撤回', action: () => openMessageEditorModal(chat, { type: 'system', text: '你撤回了一条消息', reedit: true }, -1, true) },
-        { icon: I.icons.toolLink, label: '链接卡片', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'link', title: '精彩文章标题（模拟）', desc: '点击长按可编辑封面、摘要与来源', source: '公众号文章' }), -1, true) },
+        { icon: I.icons.toolSystem, label: '系统提示', action: () => openMessageEditorModal(chat, { type: 'system', text: '你撤回了一条消息', reedit: true }, -1, true) },
+        { icon: I.icons.toolLink, label: '链接卡片', action: () => openMessageEditorModal(chat, buildMsgWithActiveSender(chat, { type: 'link', title: '周末城市漫游指南', desc: '精选 5 条人少景美的徒步路线', source: '城市漫游指南' }), -1, true) },
         { icon: I.icons.toolBatch, label: '脚本导入', action: () => openBulkModal('script', chat.id) },
-        { icon: I.icons.toolExport, label: '保存截图', action: () => runExportChat(chat, false) },
         { icon: I.icons.toolShare, label: '分享截图', action: () => runExportChat(chat, true) },
-        { icon: I.icons.meSettings, label: '聊天设置', action: () => openChatRoomSettings(chat) },
       ];
       drawer.innerHTML = `<div class="chat-tools-grid">${tools.map((t, i) => `
         <button class="chat-tool-item" data-i="${i}">
@@ -1210,10 +1323,10 @@ window.WxUI = (function () {
         <div class="wx-header-left">
           <button class="wx-back-btn" id="oa-back">${I.icons.back}</button>
           <div class="wx-header-title">订阅号消息</div>
-          <span class="wx-header-sub-badge">模拟</span>
         </div>
         <div class="wx-header-actions">
-          <button class="wx-icon-btn" id="oa-add">${I.icons.plusCircle}</button>
+          <button class="wx-icon-btn" id="oa-search">${I.icons.search}</button>
+          <button class="wx-icon-btn" id="oa-add">${I.icons.more}</button>
         </div>
       </header>
       <div class="subpage-body" style="position:relative;">
@@ -1223,14 +1336,17 @@ window.WxUI = (function () {
           <div class="oa-often-list" id="oa-often"></div>
         </div>
         <div id="oa-feed"></div>
-        <div style="text-align:center;padding:18px 12px 30px;">
-          <button class="mini-pill-btn" id="oa-bulk-btn">+ 一键填充公众号内容包</button>
-        </div>
       </div>
     `;
     el.querySelector('#oa-back').onclick = popSubpage;
-    el.querySelector('#oa-add').onclick = () => openOaEditorModal(null);
-    el.querySelector('#oa-bulk-btn').onclick = () => applyPresetPack('oa', false);
+    el.querySelector('#oa-search').onclick = openSearchModal;
+    el.querySelector('#oa-add').onclick = (e) => {
+      const r = e.currentTarget.getBoundingClientRect();
+      showContextList(r.left, r.bottom, [
+        { label: '新增公众号', action: () => openOaEditorModal(null) },
+        { label: '一键填充公众号内容包', action: () => applyPresetPack('oa', false) },
+      ]);
+    };
 
     const oftenBox = el.querySelector('#oa-often');
     state.officialAccounts.forEach((oa) => {
